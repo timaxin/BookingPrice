@@ -41,7 +41,7 @@ jobs:
           key: nm-${{runner.os}}-${{hashFiles('package.json')}}
       - name: Install dependencies (skipped on cache hit)
         run: |
-          if [ ! -d node_modules ]: then npm ci; fi
+          if [ ! -d node_modules ]; then npm ci; fi
       - run: npm run typecheck
       - run: npm test
 

@@ -1,0 +1,7 @@
+FROM node:22
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+CMD ["node", "-e", "console.log(require('./dist/calculateBookingPrice').calculateBookingPrice({hours:2, isMember: true, promoCode: 'WELCOME10'}))"]

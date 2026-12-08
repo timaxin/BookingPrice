@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-lockfile-cache:
+    name: Test (strategy A, lockfile cache, Node ${{matrix.node}})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{matrix.node}}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  test-packagejson-cache:
+    name: Test (strategy B, package.json cache, Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-${{runner.os}}-${{hashFiles('package.json')}}
+      - name: Install dependencies (skipped on cache hit)
+        run: |
+          if [ ! -d node_modules ]: then npm ci; fi
+      - run: npm run typecheck
+      - run: npm test
+
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -f Dockerfile.alpine -t gym-price:ci .
+      - name: Enforce 300 MB size limit
+        run: |
+          SIZE=$(docker image inspect gym-price:ci --format '{{.Size}}')
+          echo "Image size: $SIZE bytes"
+          test "$SIZE" -lt 300000000
+      - name: Smoke test
+        run: test "$(docker run --rm gym-price:ci)" = "81"
